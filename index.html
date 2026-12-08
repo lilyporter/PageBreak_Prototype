@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#f7f4eb">
+<title>PageBreak — Reading tracker</title>
+<link rel="stylesheet" href="bootstrap.min.css">
+<link rel="stylesheet" href="styles.css">
+<script defer src="catalog.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<div class="phone">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="phone-camera" aria-hidden="true"></div>
+  <header class="site-header">
+    <div class="container shell header-inner">
+      <a class="brand" href="#home" aria-label="PageBreak home"><span class="brand-mark" aria-hidden="true">▥</span> PageBreak<span class="brand-dot">.</span></a>
+      <button class="btn solid header-add" type="button" data-go="add"><span aria-hidden="true">＋</span> Add book</button>
+    </div>
+  </header>
+  <main id="main" class="container shell" tabindex="-1"></main>
+  <nav class="nav main-nav" aria-label="Main navigation">
+    <a class="nav-link" href="#home"><span class="nav-icon icon-home" aria-hidden="true"></span>Home</a>
+    <a class="nav-link" href="#shelf"><span class="nav-icon icon-shelf" aria-hidden="true"></span>Bookshelf</a>
+    <a class="nav-link" href="#insights"><span class="nav-icon icon-insights" aria-hidden="true"></span>Insights</a>
+  </nav>
+  <div class="phone-home-bar" aria-hidden="true"></div>
+  <p id="status" class="status" role="status" hidden></p>
+</div>
+</body>
+</html>
