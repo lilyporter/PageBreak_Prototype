@@ -1,7 +1,7 @@
 const main = document.querySelector('#main');
 const storageKey = 'pagebreak-reading-journal-v1';
 const books = Object.fromEntries(catalog.map(book => [book.id, book]));
-const lightTextBelow = { terracotta: 49, green: 41, gold: 41, wine: 52, blue: 42 };
+const lightTextBelow = { terracotta: 48.9, green: 40.9, gold: 40.4, wine: 52.1, blue: 41.5 };
 const filters = { all: 'All books', reading: 'Currently reading', unread: 'To-read', finished: 'Finished' };
 const monthLabel = new Intl.DateTimeFormat(undefined, { month: 'long' });
 const shortMonth = new Intl.DateTimeFormat(undefined, { month: 'short' });
@@ -110,18 +110,21 @@ function header(title, description = '', back = '') {
     <h1>${title}</h1>${description ? `<p>${description}</p>` : ''}
   </div>`;
 }
-const backLink = (target, label) => `<a class="text-btn back" href="#${target}">${label}</a>`;
-const button = (label, action, value = '', classes = 'solid') =>
-  `<button class="btn ${classes}" type="button" data-action="${action}" data-value="${value}">${label}</button>`;
+const chevron = direction => `<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${direction === 'back' ? 'm15 6-6 6 6 6' : 'm9 6 6 6-6 6'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const backLink = (target, label) => `<a class="btn btn-light back" href="#${target}">${chevron('back')}${label}</a>`;
+const detailLink = (target, label) => `<a class="btn btn-outline-primary detail-link" href="#${target}">${label}${chevron('forward')}</a>`;
+const button = (label, action, variant = 'primary') =>
+  `<button class="btn btn-${variant}" type="button" data-action="${action}">${label}</button>`;
 const cover = book => `<span class="mini-cover ${book.palette}" aria-hidden="true">${book.title.split(' ').slice(0, 2).map(word => word[0]).join('')}</span>`;
 
 function spine(book, index) {
   const done = percent(book, state.shelf[book.id]);
   const light = 87 - done * .53;
+  const status = done === 100 ? 'Finished' : done === 0 ? 'To-read' : `${done}%`;
   return `<button class="spine ${book.palette} ${light < lightTextBelow[book.palette] ? 'dark' : ''}" type="button" data-go="book/${book.id}"
     aria-label="${book.title}, ${done}% complete" style="--light:${light}%;--book-height:${[161,174,165,182,169][index % 5]}px">
     <span class="binding" aria-hidden="true"></span><strong>${book.title}</strong>
-    <span class="spine-value">${done === 100 ? 'Finished' : done === 0 ? 'To-read' : `${done}%`}</span>
+    <span class="spine-value">${status}</span>
   </button>`;
 }
 
@@ -136,36 +139,44 @@ function progressBar(book) {
 
 function home() {
   const shelf = Object.keys(state.shelf).map(id => books[id]);
+  const preview = shelf.slice(0, 5);
+  const shelfCount = preview.length < shelf.length
+    ? `${preview.length} of ${shelf.length} books`
+    : `${shelf.length} ${shelf.length === 1 ? 'book' : 'books'}`;
   const selected = books[state.selected];
   const current = selected && category(selected) !== 'finished' ? selected : shelf.find(book => category(book) !== 'finished');
   const stats = monthlyStats(new Date());
   const pending = state.sessions.filter(item => item.after === null).length;
   return `<section class="hero" aria-labelledby="home-title">
     <div><p class="eyebrow">Your reading journal</p><h1 id="home-title">Bookshelf</h1><p>A little reading, every day.</p></div>
-    <div class="hero-art" aria-hidden="true"><span class="star one">✧</span><span class="star two">✦</span><span class="star three">✧</span><span class="hero-book"></span></div>
+    <div class="hero-art" aria-hidden="true">
+      <svg class="hero-stars" viewBox="0 0 100 92" preserveAspectRatio="none">
+        <path d="M28 13 30 19 36 21 30 23 28 29 26 23 20 21 26 19Z M58 2 59.5 6.5 64 8 59.5 9.5 58 14 56.5 9.5 52 8 56.5 6.5Z" fill="none" stroke="currentColor" stroke-width="1.2"/>
+        <path d="M77 24 78.5 28.5 83 30 78.5 31.5 77 36 75.5 31.5 71 30 75.5 28.5Z" fill="currentColor"/>
+      </svg>
+      <span class="hero-book"></span>
+    </div>
   </section>
   <div class="dashboard">
-    <section class="panel" aria-labelledby="shelf-preview">
-      <div class="panel-head"><div><h2 id="shelf-preview">Your shelf</h2><p class="subtle small">${shelf.length} books</p></div>
-      <a class="text-btn" href="#shelf">View all books</a></div>
-      <div class="shelf-window preview" tabindex="0" role="region" aria-label="Book spines, scroll for more books">
-        <div class="spines">${shelf.map(spine).join('')}</div>
+    <section class="card panel reading-panel" aria-labelledby="reading-now">
+      <p id="reading-now" class="eyebrow">Reading now</p>
+      ${current ? `<div class="book-row">${cover(current)}<div><h2>${current.title}</h2><p class="small subtle">${current.author}</p></div></div>
+        ${progressBar(current)}<a class="btn btn-primary w-100" href="#setup/${current.id}">Start reading session</a>`
+      : '<p class="subtle my-3">All books are finished.</p><a class="btn btn-primary w-100" href="#add">Add a book</a>'}
+    </section>
+    <section class="card panel" aria-labelledby="shelf-preview">
+      <div class="panel-head d-flex justify-content-between align-items-center"><div><h2 id="shelf-preview">Your shelf</h2><p class="subtle small">${shelfCount}</p></div>
+      ${detailLink('shelf', 'View all books')}</div>
+      <div class="shelf-window preview">
+        <div class="spines">${preview.map(spine).join('')}</div>
       </div>
       <div class="legend" aria-label="Spines darken as you read"><span><i></i>To-read</span><span><i></i>In progress</span><span><i></i>Finished</span></div>
     </section>
-    <div class="side">
-      <section class="panel" aria-labelledby="reading-now">
-        <p id="reading-now" class="eyebrow">Reading now</p>
-        ${current ? `<div class="book-row">${cover(current)}<div><h2>${current.title}</h2><p class="small subtle">${current.author}</p></div></div>
-          ${progressBar(current)}<a class="btn solid wide" href="#setup/${current.id}">Start reading session</a>`
-        : '<p>All books are finished.</p><a class="btn solid wide" href="#add">Add a book</a>'}
-      </section>
-      <section class="panel" aria-labelledby="month-preview">
-        <div class="panel-head"><h2 id="month-preview">This month</h2><a class="text-btn" href="#insights">Insights</a></div>
-        <div class="quick-stats"><div><strong>${stats.pages}</strong><span>Pages read</span></div><div><strong>${streak()}</strong><span>Day streak</span></div></div>
-        ${pending ? `<p class="notice small"><a href="#insights">${pending} ${pending === 1 ? 'session needs' : 'sessions need'} a progress update</a></p>` : ''}
-      </section>
-    </div>
+    <section class="card panel" aria-labelledby="month-preview">
+      <div class="panel-head d-flex justify-content-between align-items-center"><h2 id="month-preview">This month</h2>${detailLink('insights', 'Insights')}</div>
+      <div class="metric-grid two-metrics">${metric(stats.pages, 'Pages read')}${metric(streak(), 'Day streak')}</div>
+      ${pending ? `<a class="btn btn-light mt-3 w-100" href="#insights">${pending} ${pending === 1 ? 'session needs' : 'sessions need'} a progress update${chevron('forward')}</a>` : ''}
+    </section>
   </div>`;
 }
 
@@ -173,18 +184,23 @@ function shelfView() {
   const shelf = Object.keys(state.shelf).map(id => books[id]);
   const visible = shelf.filter(book => filter === 'all' || category(book) === filter);
   return `${header('Full bookshelf', 'Pick a book to see its progress or start a session.', backLink('home', 'Back to home'))}
-  <section class="panel">
-    <div class="filters" aria-label="Filter books">${Object.entries(filters).map(([key, label]) =>
-      `<button class="btn ${key === filter ? 'solid' : 'outline'}" type="button" data-action="filter" data-value="${key}" aria-pressed="${key === filter}">${label}</button>`).join('')}</div>
+  <section class="card panel">
+    <div class="filters" role="group" aria-label="Filter books">${Object.entries(filters).map(([key, label]) =>
+      `<button class="btn ${key === filter ? 'btn-primary' : 'btn-light'}" type="button" data-action="filter" data-value="${key}" aria-pressed="${key === filter}">${label}</button>`).join('')}</div>
     <p class="subtle small mb-3">${visible.length} of ${shelf.length} books</p>
-    ${visible.length ? `<div class="shelf-window all-shelves">${visible.map(spine).join('')}</div>` : '<p>No books in this category yet.</p>'}
+    ${visible.length ? `<div class="shelf-window all-shelves">${visible.map(spine).join('')}</div>` : '<p class="subtle small">No books in this category yet.</p>'}
   </section>`;
 }
 
 function addView() {
   return `${header('Add a book', 'Choose a book to place on your shelf.', backLink('home', 'Back to home'))}
     <label for="search" class="form-label">Search the catalog</label>
-    <input id="search" type="search" class="form-control" placeholder="Search by title, author, or genre">
+    <div class="input-group search-field">
+      <div class="input-group-prepend" aria-hidden="true"><span class="input-group-text">
+        <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg>
+      </span></div>
+      <input id="search" type="search" class="form-control" placeholder="Title, author, or genre">
+    </div>
     <div id="catalog" class="catalog"></div>`;
 }
 
@@ -192,22 +208,23 @@ function showCatalog(query = '') {
   const items = catalog.filter(book => `${book.title} ${book.author} ${book.genre}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   document.querySelector('#catalog').innerHTML = items.length ? items.map(book => {
     const onShelf = Object.hasOwn(state.shelf, book.id);
-    return `<article class="panel catalog-item"><div class="book-row">${cover(book)}<div><h3>${book.title}</h3>
+    return `<article class="card panel catalog-item"><div class="book-row">${cover(book)}<div><h3>${book.title}</h3>
       <p class="small subtle">${book.author}</p><p class="small subtle">${book.genre} · ${book.total} pages</p></div></div>
-      <button class="btn ${onShelf ? 'outline' : 'solid'}" type="button" data-action="add" data-value="${book.id}"
+      <button class="btn ${onShelf ? 'btn-outline-primary' : 'btn-primary'}" type="button" data-action="add" data-value="${book.id}"
         aria-label="${onShelf ? 'Already added' : 'Add'} ${book.title}" ${onShelf ? 'disabled' : ''}>${onShelf ? 'On shelf' : 'Add'}</button></article>`;
-  }).join('') : '<p>No titles match that search.</p>';
+  }).join('') : '<p class="card panel subtle">No titles match that search.</p>';
 }
 
 function bookView(book) {
+  const status = category(book);
   return `<div class="narrow">
     ${header(book.title, book.author, backLink('shelf', 'Back to bookshelf'))}
-    <section class="panel">
-      <p class="eyebrow">${filters[category(book)]}</p><h2>Reading progress</h2>
+    <section class="card panel book-progress">
+      <p class="eyebrow">${filters[status]}</p><h2>Reading progress</h2>
       ${progressBar(book)}
       <div class="actions">
-        ${category(book) === 'finished' ? '' : `<a class="btn solid" href="#setup/${book.id}">Start reading session</a>`}
-        <a class="btn outline" href="#update/${book.id}">Update progress</a>
+        ${status === 'finished' ? '' : `<a class="btn btn-primary" href="#setup/${book.id}">Start reading session</a>`}
+        <a class="btn btn-outline-primary" href="#update/${book.id}">Update progress</a>
       </div>
     </section>
   </div>`;
@@ -223,19 +240,23 @@ function setupView(book) {
   const options = Object.keys(state.shelf).map(id => books[id]).filter(item => category(item) !== 'finished');
   return `<div class="narrow">
     ${header('Session setup', 'Make a little time for a book.', backLink('home', 'Back to home'))}
-    <form class="panel" data-form="setup">
-      <div class="field"><label for="read-book" class="form-label">Book</label><select id="read-book" class="form-select" name="book">
+    <form class="card panel" data-form="setup">
+      <div class="form-group"><label for="read-book" class="form-label">Book</label><select id="read-book" class="custom-select" name="book">
         ${options.map(item => `<option value="${item.id}" ${item.id === book.id ? 'selected' : ''}>${item.title}</option>`).join('')}
       </select></div>
-      <div class="field"><label for="goal-type" class="form-label">Goal type</label><select id="goal-type" class="form-select" name="type">
+      <div class="form-group"><label for="goal-type" class="form-label">Goal type</label><select id="goal-type" class="custom-select" name="type">
         <option value="time">Time goal</option><option value="pages">Page goal</option>
       </select></div>
-      <div class="field"><label for="goal" id="goal-label" class="form-label">Minutes to read</label>
+      <div class="form-group"><label for="goal" id="goal-label" class="form-label">Minutes to read</label>
         <input id="goal" class="form-control" type="number" name="goal" value="25" min="1" max="180" required aria-describedby="pace-note">
         <span class="field-note" id="pace-note" aria-live="polite"></span>
       </div>
-      <label class="switch-row"><input type="checkbox" name="focus"><span><strong>Focus mode</strong><br><span class="small subtle">Hide navigation during your session.</span></span></label>
-      <div class="actions"><button type="submit" class="btn solid wide">Start session</button></div>
+      <div class="custom-control custom-switch switch-row">
+        <input id="focus-mode" class="custom-control-input" type="checkbox" name="focus" aria-describedby="focus-note">
+        <label class="custom-control-label" for="focus-mode">Focus mode</label>
+        <p class="small subtle" id="focus-note">Hides notifications and locks apps during your session.</p>
+      </div>
+      <div class="actions"><button type="submit" class="btn btn-primary w-100">Start session</button></div>
     </form>
   </div>`;
 }
@@ -266,14 +287,15 @@ function elapsed(active, now = Date.now()) {
 
 function timerView(active) {
   const book = books[active.book];
+  const paused = active.runningSince === null;
   return `<div class="narrow">
     ${header(active.focus ? 'Focused session' : 'Reading session', active.type === 'time' ? `Time goal · ${active.goal} minutes` : `Page goal · ${active.goal} pages`)}
-    <section class="panel timer-panel">
+    <section class="card panel timer-panel">
       <p class="eyebrow">Reading now</p><h2>${book.title}</h2><p class="subtle small">${book.author}</p>
       <div class="timer-dial" style="--arc:0%"><div class="timer-face"><span class="timer-number" role="timer"></span>
         <span class="subtle small">${active.type === 'time' ? 'Time remaining' : 'Time elapsed'}</span></div></div>
-      <p class="subtle small">${active.runningSince === null ? 'Session paused' : 'Session in progress'}</p>
-      <div class="actions">${button(active.runningSince === null ? 'Resume' : 'Pause', 'toggle', '', 'outline')}${button('Finish session', 'finish')}</div>
+      <p class="reading-state badge badge-pill${paused ? ' paused' : ''}">${paused ? 'Session paused' : 'Session in progress'}</p>
+      <div class="actions">${button(paused ? 'Resume' : 'Pause', 'toggle', 'outline-primary')}${button('Finish session', 'finish')}</div>
     </section>
   </div>`;
 }
@@ -308,16 +330,16 @@ function progressView(book, mode, entry) {
   return `<div class="narrow">
     ${header(session ? 'Log your progress' : 'Update progress', session ? `${book.title} · ${time} reading` : book.title,
       mode === 'late' ? backLink('insights', 'Back to insights') : mode === 'update' ? backLink(`book/${book.id}`, 'Back to book') : '')}
-    <form class="panel" data-form="progress" data-mode="${mode}" data-book="${book.id}" data-session="${entry?.id ?? ''}">
-      <div class="field"><label for="unit" class="form-label">Log by</label><select id="unit" name="unit" class="form-select">
+    <form class="card panel${session ? ' session-log' : ''}" data-form="progress" data-mode="${mode}" data-book="${book.id}" data-session="${entry?.id ?? ''}">
+      <div class="form-group"><label for="unit" class="form-label">Log by</label><select id="unit" name="unit" class="custom-select">
         <option value="page">Page number</option><option value="percent">Percentage</option></select></div>
-      <div class="field"><label for="position" id="position-label" class="form-label">Page you stopped on</label>
+      <div class="form-group"><label for="position" id="position-label" class="form-label">Page you stopped on</label>
         <input id="position" class="form-control" name="position" type="number" value="${page}" min="${session ? page : 0}" max="${book.total}" step="1" required aria-describedby="current-progress">
         <span id="current-progress" class="field-note">Saved progress: page ${page} of ${book.total} (${percent(book, page)}%).</span>
       </div>
       <div class="actions">
-        <button type="submit" class="btn solid">Save progress</button>
-        ${mode === 'log' ? button('Skip for now', 'skip', '', 'outline') : ''}
+        <button type="submit" class="btn btn-primary">Save progress</button>
+        ${mode === 'log' ? button('Skip for now', 'skip', 'outline-primary') : ''}
       </div>
     </form>
   </div>`;
@@ -356,8 +378,8 @@ function recordProgress(book, page, mode, sessionId = '') {
   if (save(next)) go(`summary/${session.id}`);
 }
 
-function metric(value, label) {
-  return `<div class="metric"><strong>${value}</strong><span>${label}</span></div>`;
+function metric(value, label, tone = '') {
+  return `<div class="metric${tone ? ` ${tone}` : ''}"><strong>${value}</strong><span>${label}</span></div>`;
 }
 
 function summaryView(entry) {
@@ -368,13 +390,45 @@ function summaryView(entry) {
     : entry.before < book.total / 2 && entry.after >= book.total / 2 ? 'Milestone earned · Halfway there' : '';
   return `<div class="narrow">
     ${header('Session complete', book.title)}
-    <section class="panel">
-      <div class="metric-grid">${metric(formatTime(entry.seconds), 'Time read')}${metric(pending ? '—' : pagesRead(entry), 'Pages read')}${metric(change, 'Percentage change')}</div>
-      <p class="notice"><strong>${streak()} day reading streak</strong>${badge ? `<br>${badge}` : ''}</p>
+    <section class="card panel">
+      <div class="metric-grid metric-tiles recap-metrics">${metric(formatTime(entry.seconds), 'Time read')}${metric(pending ? '—' : pagesRead(entry), 'Pages read')}${metric(change, 'Percentage change')}</div>
+      <p class="alert alert-warning notice"><strong>${streak()} day reading streak</strong>${badge ? `<br>${badge}` : ''}</p>
       ${pending ? '<p class="subtle">Session saved. You can log its progress later from Insights.</p>' : progressBar(book)}
-      <div class="actions"><a class="btn solid" href="#home">Back to bookshelf</a><a class="btn outline" href="#insights">View insights</a></div>
+      <div class="actions recap-actions">
+        <a class="btn btn-primary w-100" href="#home">Back to bookshelf</a>
+        <a class="btn btn-outline-primary w-100" href="#insights">View insights</a>
+      </div>
     </section>
   </div>`;
+}
+
+function readingHabits() {
+  const sessionCount = state.sessions.length;
+  const totalSeconds = state.sessions.reduce((total, session) => total + session.seconds, 0);
+  const averageSession = sessionCount ? formatTime(Math.round(totalSeconds / sessionCount)) : '—';
+  const pace = readingPace();
+  const pagesPerHour = pace ? Math.round(pace * 60) || '&lt;1' : '—';
+  return `<section class="card panel insight-habits">
+    <h2>Reading habits</h2>
+    <div class="metric-grid metric-tiles two-metrics mt-3">${metric(averageSession, 'Average session')}${metric(pagesPerHour, 'Pages per hour')}</div>
+    <p class="field-note">${pace ? 'Pace uses sessions with at least a minute and one page read.' : 'Log at least one page in a session of a minute or longer to see your pace.'}</p>
+  </section>`;
+}
+
+function bookshelfStatus() {
+  const shelf = Object.keys(state.shelf).map(id => books[id]).filter(Boolean);
+  const counts = { unread: 0, reading: 0, finished: 0 };
+  for (const book of shelf) counts[category(book)]++;
+  const breakdown = Object.entries(counts);
+  return `<section class="card panel insight-shelf">
+    <div class="panel-head d-flex justify-content-between align-items-center">
+      <h2>Bookshelf status</h2><span class="small subtle">${shelf.length} ${shelf.length === 1 ? 'book' : 'books'}</span>
+    </div>
+    ${shelf.length ? `<div class="progress shelf-status-bar" aria-hidden="true">${breakdown.map(([key, count]) =>
+      `<div class="progress-bar status-${key}" style="width:${count / shelf.length * 100}%"></div>`).join('')}</div>` : ''}
+    <div class="metric-grid metric-tiles shelf-metrics">${breakdown.map(([key, count]) =>
+      metric(count, filters[key], `status-${key}`)).join('')}</div>
+  </section>`;
 }
 
 function insights() {
@@ -386,18 +440,20 @@ function insights() {
   const pending = state.sessions.filter(item => item.after === null);
   const recent = [...pending, ...state.sessions.filter(item => item.after !== null).slice(0, 5)];
   return `${header('Insights', 'See how your reading adds up.', backLink('home', 'Back to home'))}
-    <section class="panel"><div class="panel-head"><h2>This month</h2><span class="subtle small">${monthLabel.format(today)}</span></div>
-      <div class="metric-grid">${metric(stats.pages, 'Pages read')}${metric(stats.count, 'Sessions')}${metric(formatTime(stats.seconds), 'Reading time')}</div>
+    <section class="card panel insight-overview"><div class="panel-head d-flex justify-content-between align-items-center"><h2>This month</h2><span class="subtle small">${monthLabel.format(today)}</span></div>
+      <div class="metric-grid metric-tiles">${metric(stats.pages, 'Pages read')}${metric(stats.count, 'Sessions')}${metric(formatTime(stats.seconds), 'Reading time')}</div>
       <p class="field-note">Includes sample sessions so you can try the prototype with an existing reading history.</p>
     </section>
     <div class="insights-grid">
-      <section class="panel"><h2>Monthly reading</h2><p class="subtle small">Pages logged over the last four months</p>
+      ${readingHabits()}
+      <section class="card panel"><h2>Monthly reading</h2><p class="subtle small">Pages logged over the last four months</p>
         <div class="chart">${months.map((date, index) => `<div><strong>${values[index]}</strong><div class="bar-track" aria-hidden="true"><i style="height:${values[index] / max * 100}%"></i></div><span class="small">${shortMonth.format(date)}</span></div>`).join('')}</div>
       </section>
-      <section class="panel"><div class="panel-head"><h2>Recent sessions</h2><span class="subtle small">${streak()} day streak</span></div>
-        <ul class="session-list">${recent.map(entry => `<li><div><strong>${books[entry.book].title}</strong><br><span class="small subtle">${shortDate.format(entry.date)} · ${formatTime(entry.seconds)} · ${entry.after === null ? 'Progress pending' : `${pagesRead(entry)} pages`}</span></div>
-          <a class="text-btn" href="#${entry.after === null ? 'late' : 'summary'}/${entry.id}">${entry.after === null ? 'Log progress' : 'View recap'}</a></li>`).join('')}</ul>
+      <section class="card panel"><div class="panel-head d-flex justify-content-between align-items-center"><h2>Recent sessions</h2><span class="subtle small">${streak()} day streak</span></div>
+        <ul class="session-list list-group list-group-flush">${recent.map(entry => `<li class="list-group-item d-flex justify-content-between align-items-center"><div><strong>${books[entry.book].title}</strong><br><span class="small subtle">${shortDate.format(entry.date)} · ${formatTime(entry.seconds)} · ${entry.after === null ? 'Progress pending' : `${pagesRead(entry)} pages`}</span></div>
+          ${detailLink(`${entry.after === null ? 'late' : 'summary'}/${entry.id}`, entry.after === null ? 'Log progress' : 'View recap')}</li>`).join('')}</ul>
       </section>
+      ${bookshelfStatus()}
     </div>`;
 }
 
@@ -429,10 +485,11 @@ function render() {
   const inSession = current === 'timer' || current === 'log';
   document.body.classList.toggle('session-active', inSession);
   document.body.classList.toggle('focus-active', current === 'timer' && active.focus);
-  document.querySelector('.brand').inert = inSession;
   const section = ['book', 'update'].includes(current) ? 'shelf' : current === 'late' ? 'insights' : current;
   for (const link of document.querySelectorAll('.main-nav a')) {
-    if (link.hash === `#${section}`) link.setAttribute('aria-current', 'page');
+    const isCurrent = link.hash === `#${section}`;
+    link.classList.toggle('active', isCurrent);
+    if (isCurrent) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
   if (current === 'add') showCatalog();
@@ -459,7 +516,7 @@ document.addEventListener('click', event => {
     case 'filter':
       filter = value;
       render();
-      main.querySelector(`[data-value="${value}"]`).focus();
+      main.querySelector(`[data-value="${value}"]`).focus({ preventScroll: true });
       break;
     case 'add':
       if (!Object.hasOwn(state.shelf, value) && save({ ...state, shelf: { [value]: 0, ...state.shelf } })) {
